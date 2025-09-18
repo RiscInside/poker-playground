@@ -1,2 +1,5 @@
 add_executable(PrintClairvoyanceGame PrintClairvoyanceGame.cpp)
 target_link_libraries(PrintClairvoyanceGame PRIVATE games gameSamples)
+
+add_executable(PrintRockPaperScissors PrintRockPaperScissors.cpp)
+target_link_libraries(PrintRockPaperScissors PRIVATE games gameSamples)
