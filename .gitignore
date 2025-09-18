@@ -43,3 +43,6 @@
 # CMake directories
 build/**/*
 cmake-*/**/*
+
+.vscode
+.idea
