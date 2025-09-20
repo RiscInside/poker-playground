@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <ostream>
 #include <span>
 #include <vector>
 
@@ -48,6 +47,10 @@ enum class InformationSetId : size_t {
 struct IndexSpan {
   size_t startIndex;
   size_t size;
+
+  template <class T> std::span<T> asSpanIn(std::span<T> outer) const {
+    return std::span{outer.data() + startIndex, size};
+  }
 };
 
 /// @brief One of the alternative branches at chance node
@@ -146,6 +149,8 @@ public:
   RANGE_ACCESSORS(ChanceAlternative, _alternatives, alternatives,
                   setAlternatives)
 
+  size_t infoSetsCount() const { return _infoSets.size(); }
+
 #undef RANGE_ACCESSORS
   /// @brief Create a new information set
   InformationSetId newInformationSetFor(PlayerId player, uint8_t actionsCount);
@@ -180,8 +185,6 @@ public:
     alternatives(parent)[idx] = {node, prob};
     return node;
   }
-
-  friend std::ostream &operator<<(std::ostream &out, const ExtensiveGame &game);
 
 private:
   /// @brief Set of all nodes
