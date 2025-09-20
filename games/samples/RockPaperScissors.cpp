@@ -15,36 +15,30 @@ ExtensiveGame rockPaperScissors() {
   InformationSetId Player2Move = result.newInformationSetFor(Player2, 3);
 
   {
-    NodeId Player1R_Player2Move = result.newInternalNode(Player2Move);
-    result.children(Player1Move)[0] = Player1R_Player2Move;
-    result.children(Player1R_Player2Move)[0] = // RR
-        result.newTerminalNodeWithRewards<2>({0.0f, 0.0f});
-    result.children(Player1R_Player2Move)[1] = // RP
-        result.newTerminalNodeWithRewards<2>({-1.0f, 1.0f});
-    result.children(Player1R_Player2Move)[2] = // RS
-        result.newTerminalNodeWithRewards<2>({1.0f, -1.0f});
+    NodeId Player1R_Player2Move = result.putAsNthChild(
+        Player1Move, 0, result.newInternalNode(Player2Move));
+    result.setChildren(Player1R_Player2Move,
+                       {/* RR */ result.newTerminalNode({0.0f, 0.0f}),
+                        /* RP */ result.newTerminalNode({-1.0f, 1.0f}),
+                        /* RS */ result.newTerminalNode({1.0f, -1.0f})});
   }
 
   {
-    NodeId Player1P_Player2Move = result.newInternalNode(Player2Move);
-    result.children(Player1Move)[1] = Player1P_Player2Move;
-    result.children(Player1P_Player2Move)[0] = // PR
-        result.newTerminalNodeWithRewards<2>({1.0f, -1.0f});
-    result.children(Player1P_Player2Move)[1] = // PP
-        result.newTerminalNodeWithRewards<2>({0.0f, 0.0f});
-    result.children(Player1P_Player2Move)[2] = // PS
-        result.newTerminalNodeWithRewards<2>({-1.0f, 1.0f});
+    NodeId Player1P_Player2Move = result.putAsNthChild(
+        Player1Move, 1, result.newInternalNode(Player2Move));
+    result.setChildren(Player1P_Player2Move,
+                       {/* PR */ result.newTerminalNode({1.0f, -0.0f}),
+                        /* PP */ result.newTerminalNode({0.0f, 0.0f}),
+                        /* PS */ result.newTerminalNode({-1.0f, 1.0f})});
   }
 
   {
-    NodeId Player1S_Player2Move = result.newInternalNode(Player2Move);
-    result.children(Player1Move)[2] = Player1S_Player2Move;
-    result.children(Player1S_Player2Move)[0] = // SR
-        result.newTerminalNodeWithRewards<2>({-1.0f, 1.0f});
-    result.children(Player1S_Player2Move)[1] = // SP
-        result.newTerminalNodeWithRewards<2>({1.0f, -1.0f});
-    result.children(Player1S_Player2Move)[2] = // SS
-        result.newTerminalNodeWithRewards<2>({0.0f, 0.0f});
+    NodeId Player1S_Player2Move = result.putAsNthChild(
+        Player1Move, 2, result.newInternalNode(Player2Move));
+    result.setChildren(Player1S_Player2Move,
+                       {/* SR */ result.newTerminalNode({-1.0f, 1.0f}),
+                        /* SP */ result.newTerminalNode({1.0f, -1.0f}),
+                        /* SS */ result.newTerminalNode({0.0f, 0.0f})});
   }
 
   return result;

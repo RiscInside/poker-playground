@@ -1,3 +1,11 @@
+/**
+ * @brief ExtensiveGame.hpp - a representation of any extensive game (which is a
+ * generalization of game trees to allow for games with incomplete information).
+ * This only includes full description of the game, not any calculations derived
+ * from it (e.g. strategy or beliefs). These should be stored elsewhere in
+ * arrays indexed by node or information set IDs.
+ */
+
 #pragma once
 
 #include <algorithm>
@@ -28,7 +36,8 @@ using Probability = float;
 /// * `Terminal` for when node is a terminal node
 /// * `Chance` for when node is a chance node
 enum class InformationSetId : size_t {
-  /// @brief Terminal node in the game tree. A reward must be available.
+  /// @brief Terminal node in the game tree. Set of rewards must be available at
+  /// this node.
   Terminal = (uint8_t)-1,
   /// @brief Chance node in the game tree where a random decision takes place.
   Chance = (uint8_t)-2,
@@ -82,7 +91,7 @@ struct InformationSet {
 
 class ExtensiveGame {
 public:
-  ExtensiveGame(uint8_t playersCount) : _playersCount(playersCount) {}
+  ExtensiveGame(uint8_t playersCount);
 
   Node &operator[](NodeId id) { return _nodes[static_cast<size_t>(id)]; }
   const Node &operator[](NodeId id) const {
@@ -96,80 +105,80 @@ public:
     return _infoSets[static_cast<size_t>(id)];
   }
 
-#define RANGE_ACCESSORS(TYPE, VECTOR, NAME)                                    \
-  std::span<TYPE> NAME(IndexSpan span) {                                       \
+#define RANGE_ACCESSORS(TYPE, VECTOR, GETTER, SETTER)                          \
+  std::span<TYPE> GETTER(IndexSpan span) {                                     \
     return {VECTOR.data() + span.startIndex, span.size};                       \
   }                                                                            \
-  std::span<const TYPE> NAME(IndexSpan span) const {                           \
+  std::span<const TYPE> GETTER(IndexSpan span) const {                         \
     return {VECTOR.data() + span.startIndex, span.size};                       \
   }                                                                            \
-  std::span<TYPE> NAME(const Node &node) { return NAME(node.span); }           \
-  std::span<const TYPE> NAME(const Node &node) const {                         \
-    return NAME(node.span);                                                    \
+  std::span<TYPE> GETTER(const Node &node) { return GETTER(node.span); }       \
+  std::span<const TYPE> GETTER(const Node &node) const {                       \
+    return GETTER(node.span);                                                  \
   }                                                                            \
-  std::span<TYPE> NAME(const NodeId nodeId) { return NAME((*this)[nodeId]); }  \
-  std::span<const TYPE> NAME(const NodeId nodeId) const {                      \
-    return NAME((*this)[nodeId]);                                              \
+  std::span<TYPE> GETTER(const NodeId nodeId) {                                \
+    return GETTER((*this)[nodeId]);                                            \
+  }                                                                            \
+  std::span<const TYPE> GETTER(const NodeId nodeId) const {                    \
+    return GETTER((*this)[nodeId]);                                            \
+  }                                                                            \
+  void SETTER(IndexSpan indices, std::span<const TYPE> values) {               \
+    std::copy(values.begin(), values.end(), GETTER(indices).begin());          \
+  }                                                                            \
+  void SETTER(IndexSpan indices, std::initializer_list<const TYPE> values) {   \
+    std::copy(values.begin(), values.end(), GETTER(indices).begin());          \
+  }                                                                            \
+  void SETTER(const Node &node, std::span<const TYPE> values) {                \
+    std::copy(values.begin(), values.end(), GETTER(node).begin());             \
+  }                                                                            \
+  void SETTER(const Node &node, std::initializer_list<const TYPE> values) {    \
+    std::copy(values.begin(), values.end(), GETTER(node).begin());             \
+  }                                                                            \
+  void SETTER(const NodeId nodeId, std::span<const TYPE> values) {             \
+    std::copy(values.begin(), values.end(), GETTER(nodeId).begin());           \
+  }                                                                            \
+  void SETTER(const NodeId nodeId, std::initializer_list<const TYPE> values) { \
+    std::copy(values.begin(), values.end(), GETTER(nodeId).begin());           \
   }
 
-  RANGE_ACCESSORS(NodeId, _children, children)
-  RANGE_ACCESSORS(Reward, _rewards, rewards)
-  RANGE_ACCESSORS(ChanceAlternative, _alternatives, alternatives)
+  RANGE_ACCESSORS(NodeId, _children, children, setChildren)
+  RANGE_ACCESSORS(Reward, _rewards, rewards, setRewards)
+  RANGE_ACCESSORS(ChanceAlternative, _alternatives, alternatives,
+                  setAlternatives)
 
 #undef RANGE_ACCESSORS
   /// @brief Create a new information set
-  InformationSetId newInformationSetFor(PlayerId player, uint8_t actionsCount) {
-    auto result = static_cast<InformationSetId>(_infoSets.size());
-    _infoSets.push_back({player, actionsCount});
-    return result;
-  }
+  InformationSetId newInformationSetFor(PlayerId player, uint8_t actionsCount);
 
   /// @brief Create a new choice node with a given number of alternatives.
-  NodeId newChanceNode(size_t alterantivesCount) {
-    auto nodeIndex = _nodes.size();
-    auto alternativesStartIndex = _alternatives.size();
-    _nodes.push_back({
-        InformationSetId::Chance,
-        {alternativesStartIndex, alterantivesCount},
-    });
-    _alternatives.resize(_alternatives.size() + alterantivesCount);
-    return static_cast<NodeId>(nodeIndex);
-  }
+  NodeId newChanceNode(size_t alterantivesCount);
 
   /// @brief Create a new terminal node
-  NodeId newTerminalNode() {
-    auto nodeIndex = _nodes.size();
-    auto rewardsStartIndex = _rewards.size();
-    _nodes.push_back({
-        InformationSetId::Terminal,
-        {rewardsStartIndex, _playersCount},
-    });
-    _rewards.resize(_rewards.size() + _playersCount);
-    return static_cast<NodeId>(nodeIndex);
-  }
+  NodeId newTerminalNode();
 
   /// @brief Create a new terminal node and copy rewards over
-  template <size_t Players>
-  NodeId newTerminalNodeWithRewards(std::array<Reward, Players> rewardTuple) {
-    NodeId result = newTerminalNode();
-    std::copy(rewardTuple.begin(), rewardTuple.end(), rewards(result).data());
-    return result;
-  }
+  NodeId newTerminalNode(std::span<const Reward> rewardsTuple);
+
+  /// @brief Create a new terminal node and copy rewards over
+  NodeId newTerminalNode(std::initializer_list<Reward> rewardsTuple);
 
   /// @brief Create a new internal node
-  NodeId newInternalNode(InformationSetId infoSetId) {
-    auto nodeIndex = _nodes.size();
-    auto childrenStartIndex = _children.size();
-    auto actionsCount = (*this)[infoSetId].actionsCount;
-
-    _nodes.push_back({infoSetId, {childrenStartIndex, actionsCount}});
-    _children.resize(_children.size() + actionsCount);
-    return static_cast<NodeId>(nodeIndex);
-  }
+  NodeId newInternalNode(InformationSetId infoSetId);
 
   /// @brief Create a new internal node
-  NodeId newInternalNode(PlayerId playerId, size_t actions) {
-    return newInternalNode(newInformationSetFor(playerId, actions));
+  NodeId newInternalNode(PlayerId playerId, size_t actions);
+
+  /// @brief Add as a child node and return node ID back
+  NodeId putAsNthChild(NodeId parent, size_t idx, NodeId node) {
+    children(parent)[idx] = node;
+    return node;
+  }
+
+  /// @brief Add new choice alternative
+  NodeId putAsNthChoice(NodeId parent, size_t idx, Probability prob,
+                        NodeId node) {
+    alternatives(parent)[idx] = {node, prob};
+    return node;
   }
 
   friend std::ostream &operator<<(std::ostream &out, const ExtensiveGame &game);

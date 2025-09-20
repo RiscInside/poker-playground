@@ -2,8 +2,8 @@
 
 namespace games {
 
-static void traverse(std::ostream &out, const ExtensiveGame &game,
-                     NodeId nodeId, int depth, float probability) {
+static void dumpGameTree(std::ostream &out, const ExtensiveGame &game,
+                         NodeId nodeId, int depth, float probability) {
   for (int i = 0; i < depth; ++i)
     out << " ";
 
@@ -32,7 +32,7 @@ static void traverse(std::ostream &out, const ExtensiveGame &game,
     out << " (Chance node with " << game.alternatives(node).size()
         << " children)\n";
     for (ChanceAlternative alt : game.alternatives(node)) {
-      traverse(out, game, alt.childIndex, depth + 1, alt.probability);
+      dumpGameTree(out, game, alt.childIndex, depth + 1, alt.probability);
     }
     return;
   }
@@ -42,13 +42,70 @@ static void traverse(std::ostream &out, const ExtensiveGame &game,
       << ", player #" << static_cast<size_t>(game[node.infoSetID].player)
       << "\'s turn)\n";
   for (NodeId child : game.children(node)) {
-    traverse(out, game, child, depth + 1, 1.0);
+    dumpGameTree(out, game, child, depth + 1, 1.0);
   }
 }
 
 std::ostream &operator<<(std::ostream &out, const ExtensiveGame &game) {
-  traverse(out, game, NodeId::Root, 0, 1.0f);
+  dumpGameTree(out, game, NodeId::Root, 0, 1.0f);
   return out;
+}
+
+ExtensiveGame::ExtensiveGame(uint8_t playerCount)
+    : _playersCount(playerCount) {}
+
+InformationSetId ExtensiveGame::newInformationSetFor(PlayerId player,
+                                                     uint8_t actionsCount) {
+  auto result = static_cast<InformationSetId>(_infoSets.size());
+  _infoSets.push_back({player, actionsCount});
+  return result;
+}
+
+NodeId ExtensiveGame::newChanceNode(size_t alterantivesCount) {
+  auto nodeIndex = _nodes.size();
+  auto alternativesStartIndex = _alternatives.size();
+  _nodes.push_back({
+      InformationSetId::Chance,
+      {alternativesStartIndex, alterantivesCount},
+  });
+  _alternatives.resize(_alternatives.size() + alterantivesCount);
+  return static_cast<NodeId>(nodeIndex);
+}
+
+NodeId ExtensiveGame::newTerminalNode() {
+  auto nodeIndex = _nodes.size();
+  auto rewardsStartIndex = _rewards.size();
+  _nodes.push_back({
+      InformationSetId::Terminal,
+      {rewardsStartIndex, _playersCount},
+  });
+  _rewards.resize(_rewards.size() + _playersCount);
+  return static_cast<NodeId>(nodeIndex);
+}
+
+NodeId ExtensiveGame::newTerminalNode(std::span<const Reward> rewardsTuple) {
+  auto nodeIndex = newTerminalNode();
+  setRewards(nodeIndex, rewardsTuple);
+  return nodeIndex;
+}
+
+NodeId
+ExtensiveGame::newTerminalNode(std::initializer_list<Reward> rewardsTuple) {
+  return newTerminalNode(std::span{rewardsTuple.begin(), rewardsTuple.size()});
+}
+
+NodeId ExtensiveGame::newInternalNode(InformationSetId infoSetId) {
+  auto nodeIndex = _nodes.size();
+  auto childrenStartIndex = _children.size();
+  auto actionsCount = (*this)[infoSetId].actionsCount;
+
+  _nodes.push_back({infoSetId, {childrenStartIndex, actionsCount}});
+  _children.resize(_children.size() + actionsCount);
+  return static_cast<NodeId>(nodeIndex);
+}
+
+NodeId ExtensiveGame::newInternalNode(PlayerId playerId, size_t actions) {
+  return newInternalNode(newInformationSetFor(playerId, actions));
 }
 
 } // namespace games
