@@ -2,9 +2,6 @@
 
 namespace games {
 
-ExtensiveGame::ExtensiveGame(uint8_t playerCount)
-    : _playersCount(playerCount) {}
-
 InformationSetId ExtensiveGame::newInformationSetFor(PlayerId player,
                                                      uint8_t actionsCount) {
   auto result = static_cast<InformationSetId>(_infoSets.size());
@@ -15,34 +12,21 @@ InformationSetId ExtensiveGame::newInformationSetFor(PlayerId player,
 NodeId ExtensiveGame::newChanceNode(size_t alterantivesCount) {
   auto nodeIndex = _nodes.size();
   auto alternativesStartIndex = _alternatives.size();
-  _nodes.push_back({
-      InformationSetId::Chance,
-      {alternativesStartIndex, alterantivesCount},
+  _nodes.push_back(Node{
+      .infoSetID = InformationSetId::Chance,
+      .span = {alternativesStartIndex, alterantivesCount},
   });
   _alternatives.resize(_alternatives.size() + alterantivesCount);
   return static_cast<NodeId>(nodeIndex);
 }
 
-NodeId ExtensiveGame::newTerminalNode() {
+NodeId ExtensiveGame::newTerminalNode(Reward reward) {
   auto nodeIndex = _nodes.size();
-  auto rewardsStartIndex = _rewards.size();
-  _nodes.push_back({
-      InformationSetId::Terminal,
-      {rewardsStartIndex, _playersCount},
+  _nodes.push_back(Node{
+      .infoSetID = InformationSetId::Terminal,
+      .reward = reward,
   });
-  _rewards.resize(_rewards.size() + _playersCount);
   return static_cast<NodeId>(nodeIndex);
-}
-
-NodeId ExtensiveGame::newTerminalNode(std::span<const Reward> rewardsTuple) {
-  auto nodeIndex = newTerminalNode();
-  setRewards(nodeIndex, rewardsTuple);
-  return nodeIndex;
-}
-
-NodeId
-ExtensiveGame::newTerminalNode(std::initializer_list<Reward> rewardsTuple) {
-  return newTerminalNode(std::span{rewardsTuple.begin(), rewardsTuple.size()});
 }
 
 NodeId ExtensiveGame::newInternalNode(InformationSetId infoSetId) {

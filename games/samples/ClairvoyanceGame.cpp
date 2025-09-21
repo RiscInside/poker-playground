@@ -3,10 +3,10 @@
 namespace games::samples {
 
 ExtensiveGame clairvoyanceGame(float betSize) {
-  ExtensiveGame result(2); // two players
+  ExtensiveGame result;
 
-  auto Opal = static_cast<PlayerId>(0);
-  auto Ivan = static_cast<PlayerId>(1);
+  auto Opal = PlayerId::First;
+  auto Ivan = PlayerId::Second;
 
   NodeId AceQueenChoice =
       result.newChanceNode(2); // Root node, choice between A or Q
@@ -23,7 +23,7 @@ ExtensiveGame clairvoyanceGame(float betSize) {
         result.putAsNthChild(IvanHasQ, 0, result.newInternalNode(Ivan, 2));
 
     { // Ivan folds after Opal bets
-      NodeId OpalBets_IvanFolds = result.newTerminalNode({2.0, 0.0});
+      NodeId OpalBets_IvanFolds = result.newTerminalNode(1.0);
 
       result.children(IvanHasA_OpalBets)[0] = OpalBets_IvanFolds;
       result.children(IvanHasQ_OpalBets)[0] = OpalBets_IvanFolds;
@@ -31,9 +31,9 @@ ExtensiveGame clairvoyanceGame(float betSize) {
 
     { // Ivan calls the bet
       result.putAsNthChild(IvanHasA_OpalBets, 1,
-                           result.newTerminalNode({-betSize, 2.0f + betSize}));
+                           result.newTerminalNode(-1.0f - betSize));
       result.putAsNthChild(IvanHasQ_OpalBets, 1,
-                           result.newTerminalNode({-betSize, 2.0f + betSize}));
+                           result.newTerminalNode(1.0f + betSize));
     }
   }
 
@@ -45,9 +45,9 @@ ExtensiveGame clairvoyanceGame(float betSize) {
 
     { // Ivan checks
       result.putAsNthChild(IvanHasA_OpalChecks, 0,
-                           result.newTerminalNode({0.0, 2.0}));
+                           result.newTerminalNode(-1.0f));
       result.putAsNthChild(IvanHasQ_OpalChecks, 0,
-                           result.newTerminalNode({2.0, 0.0}));
+                           result.newTerminalNode(1.0f));
     }
 
     { // Ivan bets
@@ -59,8 +59,7 @@ ExtensiveGame clairvoyanceGame(float betSize) {
           IvanHasQ_OpalChecks, 1, result.newInternalNode(OpalChecks_IvanBets));
 
       { // Opal folds
-        NodeId OpalChecks_IvanBets_OpalFolds =
-            result.newTerminalNode({0.0, 2.0});
+        NodeId OpalChecks_IvanBets_OpalFolds = result.newTerminalNode(-1.0);
         result.children(IvanHasA_OpalChecks_IvanBets)[0] =
             OpalChecks_IvanBets_OpalFolds;
         result.children(IvanHasQ_OpalChecks_IvanBets)[0] =
@@ -68,12 +67,10 @@ ExtensiveGame clairvoyanceGame(float betSize) {
       }
 
       { // Opal calls
-        result.putAsNthChild(
-            IvanHasA_OpalChecks_IvanBets, 1,
-            result.newTerminalNode({-betSize, 2.0f + betSize}));
-        result.putAsNthChild(
-            IvanHasQ_OpalChecks_IvanBets, 1,
-            result.newTerminalNode({-betSize, 2.0f + betSize}));
+        result.putAsNthChild(IvanHasA_OpalChecks_IvanBets, 1,
+                             result.newTerminalNode({-1.0f - betSize}));
+        result.putAsNthChild(IvanHasQ_OpalChecks_IvanBets, 1,
+                             result.newTerminalNode({1.0f + betSize}));
       }
     }
   }

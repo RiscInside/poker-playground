@@ -15,16 +15,7 @@ void GameDump::printNode(std::ostream &out, NodeId nodeId, int depth,
   const Node &node = _game[nodeId];
 
   if (node.isTerminal()) {
-    out << " (Rewards: [";
-    bool needsComma = false;
-    for (Reward r : _game.rewards(node)) {
-      if (needsComma) {
-        out << ", ";
-      }
-      needsComma = true;
-      out << r;
-    }
-    out << "])\n";
+    out << " (Rewards: [" << node.reward << ", " << node.reward << "])";
     return;
   }
 
