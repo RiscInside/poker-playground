@@ -1,8 +1,11 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <iostream>
 #include <optional>
 #include <ostream>
+#include <vector>
 
 namespace poker {
 
@@ -38,20 +41,60 @@ struct Card {
       : raw((static_cast<uint8_t>(suit) << 4) | static_cast<uint8_t>(rank)) {}
   Card(uint8_t raw) : raw(raw) {}
 
-  friend std::ostream &operator<<(std::ostream &out, const Card &card);
+  Card() {}
 
-  uint8_t rank() const { return static_cast<Rank>(raw & 0x0F); }
-  uint8_t suit() const { return static_cast<Suit>((raw >> 4) & 0x0F); }
-
-  void setRank(Rank rank) { raw = (raw & 0xF0) | ((static_cast<uint8_t>(rank) & 0x0F);
+  friend std::ostream &operator<<(std::ostream &out, const Card &card) {
+    out << static_cast<int>(card.rank()) << " "
+        << static_cast<int>(card.suit());
+    return out;
   }
+
+  Rank rank() const { return static_cast<Rank>(raw & 0x0F); }
+  Suit suit() const { return static_cast<Suit>((raw >> 4) & 0x0F); }
+
+  void setRank(Rank rank) {
+    raw = (raw & 0xF0) | (static_cast<uint8_t>(rank) & 0x0F);
+  }
+
   void setSuit(Suit suit) {
     raw = (raw & 0x0F) | ((static_cast<uint8_t>(suit) & 0x0F) << 4);
   }
-  auto operator<=>(const Card &other) = default;
+  auto operator<=>(const Card &other) const = default;
 
   uint8_t raw;
 };
+
+struct CardSet {
+  constexpr CardSet() = default;
+  constexpr CardSet(uint64_t raw) : raw(raw) {}
+
+  void insertCard(Card card) { raw |= (1ull << card.raw); }
+  void removeCard(Card card) { raw &= ~(1ull << card.raw); }
+
+  std::optional<Card> getFirstFard() const {
+    if (raw == 0)
+      return std::nullopt;
+    return Card(std::countr_zero(raw));
+  }
+
+  size_t size() const { return std::popcount(raw); }
+
+  std::vector<Card> toVector() const {
+    std::vector<Card> cards;
+    cards.reserve(size());
+    uint64_t temp = raw;
+    while (temp) {
+      int idx = std::countr_zero(temp);
+      cards.emplace_back(static_cast<uint8_t>(idx));
+      temp &= ~(1ull << idx);
+    }
+    return cards;
+  }
+
+  uint64_t raw{0};
+  static CardSet FULL() { return CardSet(0x1fff1fff1fff1fffULL); };
+};
+} // namespace poker
 
 namespace std {
 template <> struct hash<poker::Card> {
@@ -60,20 +103,3 @@ template <> struct hash<poker::Card> {
   }
 };
 } // namespace std
-
-struct CardSet {
-  insertCard(Card card) { raw |= (1ull << card.raw); }
-  removeCard(Card card) { raw &= ~(1ull << card.raw); }
-
-  std::optional<Card> getFirstFard() const {
-    if (raw == 0)
-      return std::nullopt;
-    return Card(std::countr_zero(raw));
-  }
-
-  constexpr static CardSet FULL = CardSet{0x1fff1fff1fff1fffull};
-
-  uint64_t raw{0};
-};
-
-} // namespace poker
