@@ -1,28 +1,27 @@
 #pragma once
-#include <algorithm>
-#include <cmath>
-#include <games/ExtensiveGame.hpp>
+#include <cstdint>
+#include <functional>
 #include <map>
-#include <optional>
 #include <poker/Card.hpp>
-#include <poker/GameState.hpp>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace poker {
 
+using Probability = double;
+
 struct Range {
   // Each unique hand (unordered pair of cards) maps to a probability
-  std::map<Combo, games::Probability> handProbabilities;
+  std::unordered_map<Combo, Probability> handProbabilities;
 
   // Adds or updates a hand with its probability
-  void setHandProbability(const Combo &hand, games::Probability prob) {
+  void setHandProbability(const Combo &hand, Probability prob) {
     handProbabilities[hand] = prob;
   }
 
   // Gets the probability for a hand, returns 0 if not present
-  games::Probability getHandProbability(const Combo &hand) const {
+  Probability getHandProbability(const Combo &hand) const {
     auto it = handProbabilities.find(hand);
     if (it != handProbabilities.end()) {
       return it->second;
@@ -40,9 +39,9 @@ struct ComboPairHash {
   }
 };
 
-inline bool shareCard(const Combo &a, const Combo &b);
+bool shareCard(const Combo &a, const Combo &b);
 std::vector<Combo> allCombosExcluding(const CardSet &exclude);
-std::unordered_map<std::pair<Combo, Combo>, games::Probability, ComboPairHash>
+std::unordered_map<std::pair<Combo, Combo>, Probability, ComboPairHash>
 computeJointProbabilities(const CardSet &board, const Range &rangeA,
                           const Range &rangeB);
 

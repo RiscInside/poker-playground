@@ -1,9 +1,10 @@
 #pragma once
 
 #include <poker/Range.hpp>
+#include <unordered_map>
 
 namespace poker {
-inline bool shareCard(const Combo &a, const Combo &b) {
+bool shareCard(const Combo &a, const Combo &b) {
   return a.first == b.first || a.first == b.second || a.second == b.first ||
          a.second == b.second;
 }
@@ -26,35 +27,34 @@ std::vector<Combo> allCombosExcluding(const CardSet &exclude) {
   return combos;
 }
 
-std::unordered_map<std::pair<Combo, Combo>, games::Probability, ComboPairHash>
+std::unordered_map<std::pair<Combo, Combo>, Probability, ComboPairHash>
 computeJointProbabilities(const CardSet &board, const Range &rangeA,
                           const Range &rangeB) {
   std::vector<Combo> combos = allCombosExcluding(board);
 
   struct Item {
     Combo combo;
-    games::Probability weight;
+    Probability weight;
   };
   std::vector<Item> validA, validB;
   for (const Combo &c : combos) {
-    games::Probability p = rangeA.getHandProbability(c);
+    Probability p = rangeA.getHandProbability(c);
     if (p > 0.0)
       validA.push_back({c, p});
   }
   for (const Combo &c : combos) {
-    games::Probability p = rangeB.getHandProbability(c);
+    Probability p = rangeB.getHandProbability(c);
     if (p > 0.0)
       validB.push_back({c, p});
   }
 
-  std::unordered_map<std::pair<Combo, Combo>, games::Probability, ComboPairHash>
-      joint;
-  games::Probability totalWeight = 0.0;
+  std::unordered_map<std::pair<Combo, Combo>, Probability, ComboPairHash> joint;
+  Probability totalWeight = 0.0;
 
   for (const auto &a : validA) {
     for (const auto &b : validB) {
       if (!shareCard(a.combo, b.combo)) {
-        games::Probability w = a.weight * b.weight;
+        Probability w = a.weight * b.weight;
         if (w > 0.0) {
           joint[{a.combo, b.combo}] = w;
           totalWeight += w;
