@@ -87,8 +87,7 @@ struct Card {
   Card(Rank rank, Suit suit)
       : raw((static_cast<uint8_t>(suit) << 4) | static_cast<uint8_t>(rank)) {}
   Card(uint8_t raw) : raw(raw) {}
-
-  Card() {}
+  Card() : raw(0) {}
 
   friend std::ostream &operator<<(std::ostream &out, const Card &card) {
     out << to_string(card.rank()) << to_string(card.suit());
