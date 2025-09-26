@@ -84,7 +84,7 @@ std::vector<int> getActionIndices(const StateInfo &state,
 
   // All-in option
   if (streetActs->allin) {
-    indices.push_back(nextIndex);
+    indices.push_back(1);
   }
 
   return indices;
@@ -134,7 +134,7 @@ StateInfo progressState(const StateInfo &state, int actionIdx,
     --actionIdx; // Adjust for all-in action
     for (auto donkSize : streetActs->donk) {
       if (actionIdx == 0) {
-        double sizing = std::min(1.0, state.pot * donkSize);
+        double sizing = std::max(1.0, state.pot * donkSize);
         newState.pot += sizing;
         newState.stacks[0] -= sizing;
         newState.toCall = sizing;
@@ -169,7 +169,7 @@ StateInfo progressState(const StateInfo &state, int actionIdx,
     --actionIdx; // Adjust for all-in action
     for (auto betSize : streetActs->bet) {
       if (actionIdx == 0) {
-        double sizing = std::min(1.0, state.pot * betSize);
+        double sizing = std::max(1.0, state.pot * betSize);
         newState.pot += sizing;
         newState.stacks[1] -= sizing;
         newState.toCall = sizing;
@@ -187,6 +187,7 @@ StateInfo progressState(const StateInfo &state, int actionIdx,
       // Fold
       newState.toAct = PokerPlayer::Terminal;
       newState.stacks[1 - curPlayer] += state.pot;
+      newState.pot = 0.0;
       return newState;
     }
     --actionIdx; // Adjust for fold action
@@ -216,7 +217,7 @@ StateInfo progressState(const StateInfo &state, int actionIdx,
     --actionIdx; // Adjust for call action
     for (auto raiesSize : streetActs->bet) {
       if (actionIdx == 0) {
-        double sizing = std::min(1.0, state.pot * raiesSize);
+        double sizing = std::max(1.0, state.pot * raiesSize);
         newState.pot += sizing;
         newState.stacks[curPlayer] -= sizing;
         newState.toCall = sizing - state.toCall;

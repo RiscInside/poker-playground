@@ -4,6 +4,6 @@ set(LIBPOKER_SOURCES
     Range.cpp
 )
 
-add_library(poker STATIC ${LIBPOKER_SOURCES})
+add_library(poker STATIC ${LIBPOKER_SOURCES} "PokerGame.cpp")
 
 add_subdirectory(tests)

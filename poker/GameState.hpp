@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <array>
 #include <functional>
 #include <games/ExtensiveGame.hpp>
 #include <poker/Card.hpp>
@@ -20,6 +21,12 @@ struct StreetActions {
   std::vector<double>
       raise; // raise pot fractions, call will be index 2 but not included here
 
+  StreetActions() = default;
+  StreetActions(bool allin_, const std::vector<double> &donk_,
+                const std::vector<double> &bet_,
+                const std::vector<double> &raise_)
+      : allin(allin_), donk(donk_), bet(bet_), raise(raise_) {}
+
   ~StreetActions() = default;
 };
 
@@ -27,6 +34,11 @@ struct ActionsConfig {
   StreetActions flop;
   StreetActions turn;
   StreetActions river;
+
+  ActionsConfig() = default;
+  ActionsConfig(const StreetActions &flop_, const StreetActions &turn_,
+                const StreetActions &river_)
+      : flop(flop_), turn(turn_), river(river_) {}
 
   ~ActionsConfig() = default;
 };
@@ -37,8 +49,12 @@ struct StateInfo {
   double pot;
   double stacks[2]; // effective stacks of both players
   double toCall;
-  bool isPrevAllin{false};
   PokerPlayer toAct;
+
+  StateInfo(Street street_, CardSet board_, double pot_,
+            std::array<double, 2> stacks_, double toCall_, PokerPlayer toAct_)
+      : street(street_), board(board_), pot(pot_),
+        stacks{stacks_[0], stacks_[1]}, toCall(toCall_), toAct(toAct_) {}
 
   ~StateInfo() = default;
 };
@@ -47,6 +63,11 @@ struct StartConfig {
   StateInfo initialState;
   Range opRange;
   Range ipRange;
+
+  StartConfig() = default;
+  StartConfig(const StateInfo &initialState_, const Range &opRange_,
+              const Range &ipRange_)
+      : initialState(initialState_), opRange(opRange_), ipRange(ipRange_) {}
 
   ~StartConfig() = default;
 };

@@ -141,6 +141,11 @@ struct CardSet {
 
   void insertCard(Card card) { raw |= (1ull << card.raw); }
   void removeCard(Card card) { raw &= ~(1ull << card.raw); }
+  void removeSet(const CardSet &other) { raw &= ~other.raw; }
+  void removeHand(const Combo &hand) {
+    removeCard(hand.first);
+    removeCard(hand.second);
+  }
 
   std::optional<Card> getFirstFard() const {
     if (raw == 0)

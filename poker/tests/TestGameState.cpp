@@ -28,8 +28,8 @@ static ActionsConfig makeBasicConfig() {
 
 static void test_getActionIndices_op_donk() {
   auto cfg = makeBasicConfig();
-  StateInfo s{Street::Flop, CardSet{}, 100.0, {1000.0, 1000.0}, 0.0, false,
-              PokerPlayer::OP};
+  StateInfo s{Street::Flop,     CardSet{}, 100.0,
+              {1000.0, 1000.0}, 0.0,       PokerPlayer::OP};
 
   auto idx = getActionIndices(s, cfg);
   // Expect: [check] + 2 donk sizes + [all-in]
@@ -40,8 +40,8 @@ static void test_getActionIndices_op_donk() {
 
 static void test_getActionIndices_stack_less_than_1() {
   auto cfg = makeBasicConfig();
-  StateInfo s{Street::Flop, CardSet{}, 100.0, {0.5, 1000.0}, 0.0, false,
-              PokerPlayer::OP};
+  StateInfo s{Street::Flop,  CardSet{}, 100.0,
+              {0.5, 1000.0}, 0.0,       PokerPlayer::OP};
   auto idx = getActionIndices(s, cfg);
   // When stackLess1 is true, implementation returns [0, 1] early
   assert(idx.size() == 2);
@@ -51,8 +51,8 @@ static void test_getActionIndices_stack_less_than_1() {
 
 static void test_progress_op_checks_to_ip() {
   auto cfg = makeBasicConfig();
-  StateInfo s{Street::Flop, CardSet{}, 100.0, {1000.0, 1000.0}, 0.0, false,
-              PokerPlayer::OP};
+  StateInfo s{Street::Flop,     CardSet{}, 100.0,
+              {1000.0, 1000.0}, 0.0,       PokerPlayer::OP};
 
   auto ns = progressState(s, /*actionIdx=*/0, cfg);
   assert(ns.toAct == PokerPlayer::IP);
@@ -61,8 +61,8 @@ static void test_progress_op_checks_to_ip() {
 
 static void test_progress_ip_check_river_terminal() {
   auto cfg = makeBasicConfig();
-  StateInfo s{Street::River, CardSet{}, 100.0, {1000.0, 1000.0}, 0.0, false,
-              PokerPlayer::IP};
+  StateInfo s{Street::River,    CardSet{}, 100.0,
+              {1000.0, 1000.0}, 0.0,       PokerPlayer::IP};
 
   auto ns = progressState(s, /*actionIdx=*/0, cfg);
   assert(ns.toAct == PokerPlayer::Terminal);
@@ -71,8 +71,8 @@ static void test_progress_ip_check_river_terminal() {
 
 static void test_progress_call_action() {
   auto cfg = makeBasicConfig();
-  StateInfo s{Street::Flop, CardSet{}, 100.0, {100.0, 100.0}, 20.0, false,
-              PokerPlayer::IP};
+  StateInfo s{Street::Flop,   CardSet{}, 100.0,
+              {100.0, 100.0}, 20.0,      PokerPlayer::IP};
 
   // For state.toCall > 0, progressState expects ordering:
   // 0: fold, 1: all-in, 2: call, 3+: raises
@@ -91,8 +91,7 @@ static void test_progress_first_raise_action() {
   cfg.flop.bet = {0.5};
   cfg.flop.raise = {0.5};
 
-  StateInfo s{Street::Flop, CardSet{}, 1.0, {10.0, 10.0}, 0.2, false,
-              PokerPlayer::OP};
+  StateInfo s{Street::Flop, CardSet{}, 1.0, {10.0, 10.0}, 0.2, PokerPlayer::OP};
 
   // For state.toCall > 0, index 3 should be the first raise
   auto ns = progressState(s, /*actionIdx=*/3, cfg);
@@ -105,8 +104,8 @@ static void test_progress_first_raise_action() {
 }
 
 static void test_nextStreet_increments_and_resets() {
-  StateInfo s{Street::Flop, CardSet{}, 100.0, {100.0, 100.0}, 10.0, false,
-              PokerPlayer::IP};
+  StateInfo s{Street::Flop,   CardSet{}, 100.0,
+              {100.0, 100.0}, 10.0,      PokerPlayer::IP};
   Card next{Rank::Three, Suit::Clubs};
 
   auto ns = nextStreet(s, next);
@@ -119,8 +118,8 @@ static void test_nextStreet_increments_and_resets() {
 
 static void test_progress_throws_on_chance_turn() {
   auto cfg = makeBasicConfig();
-  StateInfo s{Street::Flop, CardSet{}, 100.0, {100.0, 100.0}, 0.0, false,
-              PokerPlayer::Chance};
+  StateInfo s{Street::Flop,   CardSet{}, 100.0,
+              {100.0, 100.0}, 0.0,       PokerPlayer::Chance};
   bool threw = false;
   try {
     (void)progressState(s, 0, cfg);
