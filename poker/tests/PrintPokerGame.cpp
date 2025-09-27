@@ -12,14 +12,14 @@ int main() {
   board.insertCard(Card(Rank::Seven, Suit::Diamonds));
   board.insertCard(Card(Rank::Eight, Suit::Hearts));
   board.insertCard(Card(Rank::Nine, Suit::Spades));
-  board.insertCard(Card(Rank::Ten, Suit::Clubs));
+  // board.insertCard(Card(Rank::Ten, Suit::Clubs));
 
-  StateInfo state(Street::River,                       // street
+  StateInfo state(Street::Turn,                        // street
                   board,                               // board
-                  20.0,                                // pot
+                  30.0,                                // pot
                   std::array<double, 2>{100.0, 100.0}, // stacks OP/IP
                   0.0,                                 // toCall
-                  PokerPlayer::IP                      // toAct
+                  PokerPlayer::OP                      // toAct
   );
 
   // Define very small ranges: one combo each, disjoint from the board
@@ -27,16 +27,23 @@ int main() {
   Range ipRange;
   opRange.setHandProbability(
       Combo(Card(Rank::Ace, Suit::Hearts), Card(Rank::King, Suit::Diamonds)),
-      1.0);
+      0.5);
+  opRange.setHandProbability(
+      Combo(Card(Rank::Ace, Suit::Diamonds), Card(Rank::King, Suit::Diamonds)),
+      0.5);
   ipRange.setHandProbability(
       Combo(Card(Rank::Queen, Suit::Clubs), Card(Rank::Jack, Suit::Hearts)),
-      1.0);
+      0.5);
+  ipRange.setHandProbability(
+      Combo(Card(Rank::Queen, Suit::Hearts), Card(Rank::Jack, Suit::Hearts)),
+      0.5);
 
   // Actions: keep it simple on the river (allow a half-pot bet and all-in)
   StreetActions flopActs; // defaults
-  StreetActions turnActs; // defaults
+  StreetActions turnActs(/*allin*/ true, /*donk*/ {0.3}, /*bet*/ {1.0},
+                         /*raise*/ {2.0});
   StreetActions riverActs(/*allin*/ true, /*donk*/ {}, /*bet*/ {1.0},
-                          /*raise*/ {});
+                          /*raise*/ {1.5});
   ActionsConfig actions(flopActs, turnActs, riverActs);
 
   StartConfig start(state, opRange, ipRange);

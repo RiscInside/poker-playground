@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <algorithm>
 #include <poker/Combinations.hpp>
 #include <poker/PokerGame.hpp>
 #include <unordered_map>
@@ -22,19 +23,13 @@ std::unordered_set<Combo> getPossibleOpponentHands(
     const games::PlayerId &player, const Combo &hand);
 
 struct InfoSetKey {
-  games::PlayerId player;
-  Combo hand; // acting player's private hand
-  Street street;
-  CardSet board; // public board
-  double pot;
-  double toCall;
-  double stacks[2];
+  Combo hand;                          // acting player's private hand
+  std::vector<uint8_t> actionHistory;  // sequence of chosen action indices
+  std::vector<uint8_t> turnRiverCards; // raw card ids for turn/river (sorted)
 
   bool operator==(const InfoSetKey &other) const noexcept {
-    return player == other.player && hand == other.hand &&
-           street == other.street && board.raw == other.board.raw &&
-           pot == other.pot && toCall == other.toCall &&
-           stacks[0] == other.stacks[0] && stacks[1] == other.stacks[1];
+    return hand == other.hand && actionHistory == other.actionHistory &&
+           turnRiverCards == other.turnRiverCards;
   }
 };
 
@@ -45,14 +40,13 @@ struct InfoSetKeyHash {
     };
 
     std::size_t seed = 0;
-    hash_combine(seed, std::hash<uint8_t>{}(static_cast<uint8_t>(k.player)));
     hash_combine(seed, std::hash<poker::Combo>{}(k.hand));
-    hash_combine(seed, std::hash<uint8_t>{}(static_cast<uint8_t>(k.street)));
-    hash_combine(seed, std::hash<uint64_t>{}(k.board.raw));
-    hash_combine(seed, std::hash<double>{}(k.pot));
-    hash_combine(seed, std::hash<double>{}(k.toCall));
-    hash_combine(seed, std::hash<double>{}(k.stacks[0]));
-    hash_combine(seed, std::hash<double>{}(k.stacks[1]));
+    for (uint8_t a : k.actionHistory) {
+      hash_combine(seed, std::hash<uint8_t>{}(a));
+    }
+    for (uint8_t c : k.turnRiverCards) {
+      hash_combine(seed, std::hash<uint8_t>{}(c));
+    }
     return seed;
   }
 };
@@ -62,6 +56,7 @@ static games::NodeId processNode(
     const ActionsConfig &cfg, const Combo &opHand, const Combo &ipHand,
     std::unordered_map<InfoSetKey, games::InformationSetId, InfoSetKeyHash>
         &infoSets,
+    std::vector<uint8_t> &turnRiverCards, std::vector<uint8_t> &actionHistory,
     const double &initialPot) {
   // Terminal: compute payoff
   if (state.toAct == PokerPlayer::Terminal) {
@@ -104,16 +99,17 @@ static games::NodeId processNode(
     deck.removeHand(opHand);
     deck.removeHand(ipHand);
     std::vector<Card> avail = deck.toVector();
-    avail.reserve(deck.size());
 
     auto chance = game.newChanceNode(avail.size());
     games::Probability p = static_cast<games::Probability>(
-        1.0f / static_cast<float>(avail.size()));
+        1.0 / static_cast<double>(avail.size()));
     for (size_t i = 0; i < avail.size(); ++i) {
       StateInfo ns = nextStreet(state, avail[i]);
-      auto child =
-          processNode(game, ns, cfg, opHand, ipHand, infoSets, initialPot);
+      turnRiverCards.push_back(avail[i].raw);
+      auto child = processNode(game, ns, cfg, opHand, ipHand, infoSets,
+                               turnRiverCards, actionHistory, initialPot);
       game.putAsNthChoice(chance, i, p, child);
+      turnRiverCards.pop_back();
     }
     return chance;
   }
@@ -123,15 +119,9 @@ static games::NodeId processNode(
   auto playerId =
       static_cast<games::PlayerId>(state.toAct == PokerPlayer::OP ? 0 : 1);
 
-  // Build information set key based on what the acting player observes
+  // Build information set key: action history, private hand, and turn/river
   Combo myHand = static_cast<uint8_t>(playerId) == 0 ? opHand : ipHand;
-  InfoSetKey key{playerId,
-                 myHand,
-                 state.street,
-                 state.board,
-                 state.pot,
-                 state.toCall,
-                 {state.stacks[0], state.stacks[1]}};
+  InfoSetKey key{myHand, actionHistory, turnRiverCards};
 
   games::InformationSetId infoId;
   auto itInfo = infoSets.find(key);
@@ -150,8 +140,10 @@ static games::NodeId processNode(
     StateInfo ns = progressState(state, actionIdx, cfg);
 
     // Continue recursion (either next player action or chance)
-    auto child =
-        processNode(game, ns, cfg, opHand, ipHand, infoSets, initialPot);
+    actionHistory.push_back(indices[i]);
+    auto child = processNode(game, ns, cfg, opHand, ipHand, infoSets,
+                             turnRiverCards, actionHistory, initialPot);
+    actionHistory.pop_back();
     game.putAsNthChild(node, i, child);
   }
 
@@ -189,6 +181,7 @@ games::ExtensiveGame poker(StartConfig startState, ActionsConfig actions) {
 
   std::unordered_map<InfoSetKey, games::InformationSetId, InfoSetKeyHash>
       infoSets;
+  std::vector<uint8_t> actionHistory;
 
   games::NodeId root =
       result.newChanceNode(static_cast<uint32_t>(handProbs.size()));
@@ -204,6 +197,7 @@ games::ExtensiveGame poker(StartConfig startState, ActionsConfig actions) {
 
   auto curHands = getPossibleHands(handProbs, currentPlayerId);
   size_t altIdx = 0;
+  std::vector<uint8_t> turnRiverCards;
 
   for (const auto &hand : curHands) {
     auto opponentHands =
@@ -218,7 +212,7 @@ games::ExtensiveGame poker(StartConfig startState, ActionsConfig actions) {
           static_cast<uint8_t>(currentPlayerId) == 0 ? opponentHand : hand;
       games::NodeId currNode =
           processNode(result, currentState, actions, opHandActual, ipHandActual,
-                      infoSets, initialPot);
+                      infoSets, turnRiverCards, actionHistory, initialPot);
       Probability prob = static_cast<uint8_t>(currentPlayerId) == 0
                              ? handProbs[{hand, opponentHand}]
                              : handProbs[{opponentHand, hand}];

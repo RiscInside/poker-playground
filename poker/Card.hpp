@@ -147,7 +147,7 @@ struct CardSet {
     removeCard(hand.second);
   }
 
-  std::optional<Card> getFirstFard() const {
+  std::optional<Card> getFirstCard() const {
     if (raw == 0)
       return std::nullopt;
     return Card(std::countr_zero(raw));
@@ -168,7 +168,7 @@ struct CardSet {
   }
 
   uint64_t raw{0};
-  static CardSet FULL() { return CardSet(0x1fff1fff1fff1fffULL); };
+  static constexpr CardSet FULL() { return CardSet(0x1fff1fff1fff1fffULL); };
 };
 } // namespace poker
 
