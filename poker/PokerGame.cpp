@@ -1,6 +1,8 @@
 ﻿#pragma once
 
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <poker/Combinations.hpp>
 #include <poker/PokerGame.hpp>
 #include <unordered_map>
@@ -91,7 +93,7 @@ static games::NodeId processNode(
     return t;
   }
 
-  // Chance: deal next card
+  // Chance: deal next card with suit symmetry
   if (state.toAct == PokerPlayer::Chance) {
     // Enumerate all remaining cards not in board or either player's hand
     CardSet deck = CardSet::FULL();
@@ -100,17 +102,57 @@ static games::NodeId processNode(
     deck.removeHand(ipHand);
     std::vector<Card> avail = deck.toVector();
 
-    auto chance = game.newChanceNode(avail.size());
-    games::Probability p = static_cast<games::Probability>(
-        1.0 / static_cast<double>(avail.size()));
-    for (size_t i = 0; i < avail.size(); ++i) {
-      StateInfo ns = nextStreet(state, avail[i]);
-      turnRiverCards.push_back(avail[i].raw);
+    // Compute which suits are already seen on board or in private hands
+    std::array<bool, 4> seen{};
+    for (const Card &c : state.board.toVector()) {
+      seen[static_cast<uint8_t>(c.suit())] = true;
+    }
+    seen[static_cast<uint8_t>(opHand.first.suit())] = true;
+    seen[static_cast<uint8_t>(opHand.second.suit())] = true;
+    seen[static_cast<uint8_t>(ipHand.first.suit())] = true;
+    seen[static_cast<uint8_t>(ipHand.second.suit())] = true;
+    uint8_t seenCount = 0;
+
+    for (auto const &i : seen) {
+      if (i) {
+        seenCount++;
+      }
+    }
+
+    // Group available cards by suit
+    std::unordered_map<Card, uint8_t> groups;
+
+    for (const Card &c : avail) {
+      uint8_t r = static_cast<uint8_t>(c.rank());
+      uint8_t s = static_cast<uint8_t>(c.suit());
+      Suit suit = static_cast<Suit>(seen[s] ? s : seenCount);
+      Card curCard(c.rank(), suit);
+      auto it = groups.find(curCard);
+      if (it == groups.end()) {
+        groups.emplace(curCard, 1);
+      } else {
+        it->second += 1;
+      }
+    }
+
+    // Create chance node with one child per equivalence class
+    auto chance = game.newChanceNode(groups.size());
+
+    size_t altIdx = 0;
+    for (const auto &it : groups) {
+      assert(it.first.raw < 64);
+      games::Probability p = static_cast<games::Probability>(
+          static_cast<double>(it.second) / static_cast<double>(avail.size()));
+
+      StateInfo ns = nextStreet(state, it.first);
+      turnRiverCards.push_back(it.first.raw);
       auto child = processNode(game, ns, cfg, opHand, ipHand, infoSets,
                                turnRiverCards, actionHistory, initialPot);
-      game.putAsNthChoice(chance, i, p, child);
+      assert(altIdx < game.alternatives(chance).size());
+      game.putAsNthChoice(chance, altIdx++, p, child);
       turnRiverCards.pop_back();
     }
+
     return chance;
   }
 
@@ -131,6 +173,7 @@ static games::NodeId processNode(
     infoSets.emplace(key, infoId);
   } else {
     infoId = itInfo->second;
+    assert(indices.size() == game[infoId].actionsCount);
   }
 
   auto node = game.newInternalNode(infoId);
@@ -186,12 +229,6 @@ games::ExtensiveGame poker(StartConfig startState, ActionsConfig actions) {
   games::NodeId root =
       result.newChanceNode(static_cast<uint32_t>(handProbs.size()));
 
-  games::InformationSetId GameStartOP = result.newInformationSetFor(
-      op, startState.opRange.handProbabilities.size());
-
-  games::InformationSetId GameStartIP = result.newInformationSetFor(
-      ip, startState.ipRange.handProbabilities.size());
-
   games::PlayerId currentPlayerId =
       static_cast<games::PlayerId>(currentState.toAct);
 
@@ -202,8 +239,6 @@ games::ExtensiveGame poker(StartConfig startState, ActionsConfig actions) {
   for (const auto &hand : curHands) {
     auto opponentHands =
         getPossibleOpponentHands(handProbs, currentPlayerId, hand);
-    games::InformationSetId currentInfoSetId =
-        result.newInformationSetFor(currentPlayerId, opponentHands.size());
 
     for (const auto &opponentHand : opponentHands) {
       Combo opHandActual =

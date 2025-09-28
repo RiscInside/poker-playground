@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @brief ExtensiveGame.hpp - a representation of any extensive game (which is a
  * generalization of game trees to allow for games with incomplete information).
  * This only includes full description of the game, not any calculations derived

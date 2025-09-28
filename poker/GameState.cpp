@@ -1,9 +1,11 @@
-#pragma once
+﻿#pragma once
 
 #include <algorithm>
+#include <cassert>
 #include <poker/GameState.hpp>
 
 namespace poker {
+
 std::vector<int> getActionIndices(const StateInfo &state,
                                   const ActionsConfig &cfg) {
   std::vector<int> indices;
@@ -11,7 +13,6 @@ std::vector<int> getActionIndices(const StateInfo &state,
   // Always allow fold/check
   indices.push_back(0);
 
-  // Get the actions for the current street
   const StreetActions *streetActs = nullptr;
   switch (state.street) {
   case Street::Flop:
@@ -24,15 +25,13 @@ std::vector<int> getActionIndices(const StateInfo &state,
     streetActs = &cfg.river;
     break;
   default:
-    return indices; // no actions for invalid street
+    return indices; // invalid street
   }
 
-  if (state.stacks[static_cast<uint8_t>(state.toAct)] == 0.0) {
+  if (state.stacks[static_cast<uint8_t>(state.toAct)] == 0.0)
     return indices;
-  }
 
   bool stackLess1 = state.stacks[static_cast<uint8_t>(state.toAct)] < 1;
-
   int nextIndex = 2;
 
   // Standard donk options
@@ -40,10 +39,10 @@ std::vector<int> getActionIndices(const StateInfo &state,
     for (auto donkSize : streetActs->donk) {
       if (state.pot * donkSize > state.stacks[0] || stackLess1) {
         indices.push_back(1);
+        std::sort(indices.begin(), indices.end());
         return indices;
       }
-      indices.push_back(nextIndex);
-      ++nextIndex;
+      indices.push_back(nextIndex++);
     }
   }
 
@@ -52,22 +51,20 @@ std::vector<int> getActionIndices(const StateInfo &state,
     for (auto betSize : streetActs->bet) {
       if (state.pot * betSize > state.stacks[1] || stackLess1) {
         indices.push_back(1);
+        std::sort(indices.begin(), indices.end());
         return indices;
       }
-      indices.push_back(nextIndex);
-      ++nextIndex;
+      indices.push_back(nextIndex++);
     }
   }
 
   // Raise options
   if (state.toCall > 0.0) {
-    // Call option
-    indices.push_back(nextIndex);
-    ++nextIndex;
+    indices.push_back(nextIndex++); // call option
 
-    // if call is all-in, no more raises possible
     if (state.toCall == state.stacks[static_cast<uint8_t>(state.toAct)]) {
-      return indices;
+      std::sort(indices.begin(), indices.end());
+      return indices; // call is all-in
     }
 
     for (auto raiseSize : streetActs->raise) {
@@ -75,10 +72,10 @@ std::vector<int> getActionIndices(const StateInfo &state,
               state.stacks[static_cast<uint8_t>(state.toAct)] ||
           stackLess1) {
         indices.push_back(1);
+        std::sort(indices.begin(), indices.end());
         return indices;
       }
-      indices.push_back(nextIndex);
-      ++nextIndex;
+      indices.push_back(nextIndex++);
     }
   }
 
@@ -87,6 +84,7 @@ std::vector<int> getActionIndices(const StateInfo &state,
     indices.push_back(1);
   }
 
+  std::sort(indices.begin(), indices.end()); // ✅ Ensure ascending order
   return indices;
 }
 
@@ -170,6 +168,7 @@ StateInfo progressState(const StateInfo &state, int actionIdx,
     for (auto betSize : streetActs->bet) {
       if (actionIdx == 0) {
         double sizing = std::max(1.0, state.pot * betSize);
+        assert(newState.stacks[1] > sizing);
         newState.pot += sizing;
         newState.stacks[1] -= sizing;
         newState.toCall = sizing;
@@ -215,16 +214,17 @@ StateInfo progressState(const StateInfo &state, int actionIdx,
       return newState;
     }
     --actionIdx; // Adjust for call action
-    for (auto raiesSize : streetActs->bet) {
+    for (auto raiseSize : streetActs->raise) {
       if (actionIdx == 0) {
-        double sizing = std::max(1.0, state.pot * raiesSize);
+        double sizing = std::max(1.0, state.pot * raiseSize);
+        assert(newState.stacks[curPlayer] > sizing);
         newState.pot += sizing;
         newState.stacks[curPlayer] -= sizing;
         newState.toCall = sizing - state.toCall;
         newState.toAct = static_cast<PokerPlayer>(1 - curPlayer);
         return newState;
       }
-      --actionIdx; // Adjust for this bet action
+      --actionIdx; // Adjust for this raise action
     }
   }
 
