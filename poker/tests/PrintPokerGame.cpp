@@ -11,12 +11,12 @@ int main() {
   board.insertCard(Card(Rank::Two, Suit::Clubs));
   board.insertCard(Card(Rank::Seven, Suit::Diamonds));
   board.insertCard(Card(Rank::Eight, Suit::Hearts));
-  board.insertCard(Card(Rank::Nine, Suit::Spades));
+  // board.insertCard(Card(Rank::Nine, Suit::Spades));
   // board.insertCard(Card(Rank::Ten, Suit::Clubs));
 
-  StateInfo state(Street::Turn,                        // street
+  StateInfo state(Street::Flop,                        // street
                   board,                               // board
-                  30.0,                                // pot
+                  10.0,                                // pot
                   std::array<double, 2>{100.0, 100.0}, // stacks OP/IP
                   0.0,                                 // toCall
                   PokerPlayer::OP                      // toAct
@@ -39,11 +39,12 @@ int main() {
       0.5);
 
   // Actions: keep it simple on the river (allow a half-pot bet and all-in)
-  StreetActions flopActs; // defaults
-  StreetActions turnActs(/*allin*/ true, /*donk*/ {0.3}, /*bet*/ {1.0},
+  StreetActions flopActs(/*allin*/ true, /*donk*/ {}, /*bet*/ {0.25, 0.75},
                          /*raise*/ {2.0});
-  StreetActions riverActs(/*allin*/ true, /*donk*/ {}, /*bet*/ {1.0},
-                          /*raise*/ {1.5});
+  StreetActions turnActs(/*allin*/ true, /*donk*/ {0.3}, /*bet*/ {0.75},
+                         /*raise*/ {2.0});
+  StreetActions riverActs(/*allin*/ true, /*donk*/ {0.3}, /*bet*/ {1.0},
+                          /*raise*/ {2.0});
   ActionsConfig actions(flopActs, turnActs, riverActs);
 
   StartConfig start(state, opRange, ipRange);

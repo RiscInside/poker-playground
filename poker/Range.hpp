@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <ostream>
 #include <poker/Card.hpp>
 #include <unordered_map>
 #include <utility>
@@ -27,6 +28,13 @@ struct Range {
       return it->second;
     }
     return 0.0;
+  }
+
+  friend std::ostream &operator<<(std::ostream &out, const Range &range) {
+    for (auto const &it : range.handProbabilities) {
+      out << it.first << ":" << it.second << ", ";
+    }
+    return out;
   }
 };
 
