@@ -38,9 +38,9 @@ using Probability = float;
 enum class InformationSetId : size_t {
   /// @brief Terminal node in the game tree. Set of rewards must be available at
   /// this node.
-  Terminal = (uint8_t)-1,
+  Terminal = (int8_t)-1,
   /// @brief Chance node in the game tree where a random decision takes place.
-  Chance = (uint8_t)-2,
+  Chance = (int8_t)-2,
 };
 
 /// @brief Indexed span (similar to a normal pointer + size span, but uses

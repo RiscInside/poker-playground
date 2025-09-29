@@ -217,6 +217,7 @@ StateInfo progressState(const StateInfo &state, int actionIdx,
     for (auto raiseSize : streetActs->raise) {
       if (actionIdx == 0) {
         double sizing = std::max(1.0, state.pot * raiseSize);
+        assert(sizing > state.toCall);
         assert(newState.stacks[curPlayer] > sizing);
         newState.pot += sizing;
         newState.stacks[curPlayer] -= sizing;
