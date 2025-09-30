@@ -60,6 +60,7 @@ static games::NodeId processNode(
         &infoSets,
     std::vector<uint8_t> &turnRiverCards, std::vector<uint8_t> &actionHistory,
     const double &initialPot) {
+
   // Terminal: compute payoff
   if (state.toAct == PokerPlayer::Terminal) {
     double pot = state.pot;
@@ -73,8 +74,8 @@ static games::NodeId processNode(
       opPay = (state.stacks[0] - initialStack);
       ipPay = (state.stacks[1] - initialStack);
     } else { // Showdown
-      int opScore = evaluateHighCard(opHand, state.board);
-      int ipScore = evaluateHighCard(ipHand, state.board);
+      unsigned int opScore = evaluateWithSevenEval(opHand, state.board);
+      unsigned int ipScore = evaluateWithSevenEval(ipHand, state.board);
       if (opScore > ipScore) {
         opPay = pot + state.stacks[0] - initialStack;
         ipPay = state.stacks[1] - initialStack;
@@ -82,8 +83,8 @@ static games::NodeId processNode(
         opPay = state.stacks[0] - initialStack;
         ipPay = pot + state.stacks[1] - initialStack;
       } else {
-        opPay = pot / 2.0;
-        ipPay = pot / 2.0;
+        opPay = pot / 2.0 + state.stacks[0] - initialStack;
+        ipPay = pot / 2.0 + state.stacks[1] - initialStack;
       }
     }
 

@@ -11,10 +11,10 @@ int main() {
   board.insertCard(Card(Rank::Two, Suit::Clubs));
   board.insertCard(Card(Rank::Seven, Suit::Diamonds));
   board.insertCard(Card(Rank::Eight, Suit::Hearts));
-  // board.insertCard(Card(Rank::Nine, Suit::Spades));
-  // board.insertCard(Card(Rank::Ten, Suit::Clubs));
+  board.insertCard(Card(Rank::Nine, Suit::Spades));
+  board.insertCard(Card(Rank::Ten, Suit::Clubs));
 
-  StateInfo state(Street::Flop,                        // street
+  StateInfo state(Street::River,                       // street
                   board,                               // board
                   10.0,                                // pot
                   std::array<double, 2>{100.0, 100.0}, // stacks OP/IP
@@ -43,7 +43,7 @@ int main() {
                          /*raise*/ {2.0});
   StreetActions turnActs(/*allin*/ true, /*donk*/ {0.3}, /*bet*/ {0.75},
                          /*raise*/ {2.0});
-  StreetActions riverActs(/*allin*/ true, /*donk*/ {0.3}, /*bet*/ {1.0},
+  StreetActions riverActs(/*allin*/ true, /*donk*/ {}, /*bet*/ {1.0},
                           /*raise*/ {2.0});
   ActionsConfig actions(flopActs, turnActs, riverActs);
 
