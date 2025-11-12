@@ -1,0 +1,20 @@
+{
+  "flop": {
+    "allin": true,
+    "donk": [ 0.3 ],
+    "bet": [ 0.3, 0.5, 0.75 ],
+    "raise": [ 2.0 ]
+  },
+  "turn": {
+    "allin": true,
+    "donk": [ 0.5 ],
+    "bet": [ 0.5, 0.75 ],
+    "raise": [ 2.0 ]
+  },
+  "river": {
+    "allin": true,
+    "donk": [ 0.5 ],
+    "bet": [ 0.75, 150 ],
+    "raise": [ 2.0 ]
+  }
+}
