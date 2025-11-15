@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @brief ExtensiveGame.hpp - a representation of any extensive game (which is a
  * generalization of game trees to allow for games with incomplete information).
  * This only includes full description of the game, not any calculations derived
@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <ostream>
 #include <span>
 #include <vector>
 
@@ -23,9 +22,13 @@ enum class NodeId : size_t {
 };
 
 /// @brief Index of a player
-enum class PlayerId : uint8_t {};
+enum class PlayerId : uint8_t {
+  First = 0,
+  Second = 1,
+};
 
-/// @brief Type for storing rewards
+/// @brief Type for storing rewards. If otherwise specified, this is a reward
+/// for the first player.
 using Reward = float;
 
 /// @brief Type for storing probabilities
@@ -38,9 +41,9 @@ using Probability = float;
 enum class InformationSetId : size_t {
   /// @brief Terminal node in the game tree. Set of rewards must be available at
   /// this node.
-  Terminal = (int8_t)-1,
+  Terminal = (size_t)-1,
   /// @brief Chance node in the game tree where a random decision takes place.
-  Chance = (int8_t)-2,
+  Chance = (size_t)-2,
 };
 
 /// @brief Indexed span (similar to a normal pointer + size span, but uses
@@ -48,6 +51,10 @@ enum class InformationSetId : size_t {
 struct IndexSpan {
   size_t startIndex;
   size_t size;
+
+  template <class T> std::span<T> asSpanIn(std::span<T> outer) const {
+    return std::span{outer.data() + startIndex, size};
+  }
 };
 
 /// @brief One of the alternative branches at chance node
@@ -63,13 +70,16 @@ struct Node {
   /// @brief Index of the information set or one of the sentinel values
   /// for choice/set nodes
   InformationSetId infoSetID;
-  /// @brief Index span for additional information.
-  /// * For non-terminal, non-chance nodes, this is an index span into
-  /// `children` array returning IDs of children nodes
-  /// * For terminal nodes, this is an index span into `rewards` array returning
-  /// Reward values for each player
-  /// * For chance nodes, this is an index span into `probabilities` array
-  IndexSpan span;
+  union {
+    /// @brief Index span for additional information.
+    /// * For non-terminal, non-chance nodes, this is an index span into
+    /// `children` array returning IDs of children nodes
+    /// * For chance nodes, this is an index span into `probabilities` array
+    /// * This field shouldn't be dereferenced for
+    IndexSpan span;
+    /// @brief Reward for terminal nodes for the first player
+    Reward reward;
+  };
 
   /// @brief Returns true if this is a terminal node
   bool isTerminal() const { return infoSetID == InformationSetId::Terminal; }
@@ -89,10 +99,9 @@ struct InformationSet {
   uint8_t actionsCount;
 };
 
+/// @brief A representation of a *zero-sum* extensive game *with two players*.
 class ExtensiveGame {
 public:
-  ExtensiveGame(uint8_t playersCount);
-
   Node &operator[](NodeId id) { return _nodes[static_cast<size_t>(id)]; }
   const Node &operator[](NodeId id) const {
     return _nodes[static_cast<size_t>(id)];
@@ -142,25 +151,21 @@ public:
   }
 
   RANGE_ACCESSORS(NodeId, _children, children, setChildren)
-  RANGE_ACCESSORS(Reward, _rewards, rewards, setRewards)
   RANGE_ACCESSORS(ChanceAlternative, _alternatives, alternatives,
                   setAlternatives)
 
 #undef RANGE_ACCESSORS
+  /// @brief Returns number of information sets
+  size_t infoSetsCount() const { return _infoSets.size(); }
+
   /// @brief Create a new information set
   InformationSetId newInformationSetFor(PlayerId player, uint8_t actionsCount);
 
-  /// @brief Create a new choice node with a given number of alternatives.
+  /// @brief Create a new choice node with a given number of alternatives
   NodeId newChanceNode(size_t alterantivesCount);
 
-  /// @brief Create a new terminal node
-  NodeId newTerminalNode();
-
-  /// @brief Create a new terminal node and copy rewards over
-  NodeId newTerminalNode(std::span<const Reward> rewardsTuple);
-
-  /// @brief Create a new terminal node and copy rewards over
-  NodeId newTerminalNode(std::initializer_list<Reward> rewardsTuple);
+  /// @brief Create a new terminal node given first player's reward
+  NodeId newTerminalNode(Reward firstPlayerReward);
 
   /// @brief Create a new internal node
   NodeId newInternalNode(InformationSetId infoSetId);
@@ -181,8 +186,6 @@ public:
     return node;
   }
 
-  friend std::ostream &operator<<(std::ostream &out, const ExtensiveGame &game);
-
 private:
   /// @brief Set of all nodes
   std::vector<Node> _nodes;
@@ -190,12 +193,8 @@ private:
   std::vector<InformationSet> _infoSets;
   /// @brief Set of all child IDs (as referred to by NodeActions vector)
   std::vector<NodeId> _children;
-  /// @brief Set of rewards for all players
-  std::vector<Reward> _rewards;
   /// @brief Set of chance alterantives
   std::vector<ChanceAlternative> _alternatives;
-  /// @brief Number of players (excluding choice and terminal)
-  uint8_t _playersCount;
 };
 
 }; // namespace games

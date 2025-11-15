@@ -26,8 +26,6 @@ struct StreetActions {
                 const std::vector<double> &bet_,
                 const std::vector<double> &raise_)
       : allin(allin_), donk(donk_), bet(bet_), raise(raise_) {}
-
-  ~StreetActions() = default;
 };
 
 struct ActionsConfig {
@@ -39,8 +37,6 @@ struct ActionsConfig {
   ActionsConfig(const StreetActions &flop_, const StreetActions &turn_,
                 const StreetActions &river_)
       : flop(flop_), turn(turn_), river(river_) {}
-
-  ~ActionsConfig() = default;
 };
 
 struct StateInfo {
@@ -51,12 +47,11 @@ struct StateInfo {
   double toCall;
   PokerPlayer toAct;
 
+  StateInfo() = default;
   StateInfo(Street street_, CardSet board_, double pot_,
             std::array<double, 2> stacks_, double toCall_, PokerPlayer toAct_)
       : street(street_), board(board_), pot(pot_),
         stacks{stacks_[0], stacks_[1]}, toCall(toCall_), toAct(toAct_) {}
-
-  ~StateInfo() = default;
 };
 
 struct StartConfig {
@@ -68,8 +63,6 @@ struct StartConfig {
   StartConfig(const StateInfo &initialState_, const Range &opRange_,
               const Range &ipRange_)
       : initialState(initialState_), opRange(opRange_), ipRange(ipRange_) {}
-
-  ~StartConfig() = default;
 };
 
 StateInfo progressState(const StateInfo &state, int actionIdx,

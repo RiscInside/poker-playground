@@ -1,6 +1,4 @@
-﻿#pragma once
-
-#include <algorithm>
+﻿#include <algorithm>
 #include <array>
 #include <cassert>
 #include <poker/Combinations.hpp>
@@ -15,10 +13,12 @@ combineSuitMapping(
     std::unordered_map<std::pair<Combo, Combo>, Probability, ComboPairHash>
         hands,
     std::unordered_map<Suit, Suit> &suitMapping);
+
 std::unordered_set<Combo>
 getPossibleHands(const std::unordered_map<std::pair<Combo, Combo>, Probability,
                                           ComboPairHash> &handProbs,
                  const games::PlayerId &player);
+
 std::unordered_set<Combo> getPossibleOpponentHands(
     const std::unordered_map<std::pair<Combo, Combo>, Probability,
                              ComboPairHash> &handProbs,
@@ -88,9 +88,7 @@ static games::NodeId processNode(
       }
     }
 
-    auto t = game.newTerminalNode();
-    game.setRewards(t, {static_cast<games::Reward>(opPay),
-                        static_cast<games::Reward>(ipPay)});
+    auto t = game.newTerminalNode(static_cast<games::Reward>(opPay - ipPay));
     return t;
   }
 
@@ -216,7 +214,7 @@ games::ExtensiveGame poker(StartConfig startState, ActionsConfig actions) {
 
   handProbs = combineSuitMapping(handProbs, suitMapping);
 
-  games::ExtensiveGame result(2); // two players
+  games::ExtensiveGame result; // two players
 
   auto op = static_cast<games::PlayerId>(0);
   auto ip = static_cast<games::PlayerId>(1);

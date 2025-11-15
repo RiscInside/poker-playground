@@ -1,5 +1,7 @@
 ﻿#include <iostream>
 
+#include <games/GameDump.hpp>
+
 #include <poker/Card.hpp>
 #include <poker/PokerGame.hpp>
 
@@ -50,5 +52,5 @@ int main() {
   StartConfig start(state, opRange, ipRange);
 
   games::ExtensiveGame pokerGame = poker::poker(start, actions);
-  std::cout << pokerGame;
+  std::cout << games::GameDump(pokerGame);
 }

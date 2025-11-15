@@ -22,7 +22,7 @@ uint8_t toSevenEvalInt(const Card &c) {
 
 unsigned int evaluateWithSevenEval(const Combo &combo, const CardSet &board) {
   std::vector<Card> boardCards = board.toVector();
-  assert(boardCards.size() == 5, "Board has to have 5 cards");
+  assert(boardCards.size() == 5 && "Board has to have 5 cards");
   uint8_t cards[7];
   cards[0] = toSevenEvalInt(combo.first);
   cards[1] = toSevenEvalInt(combo.second);

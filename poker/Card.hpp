@@ -6,6 +6,7 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace poker {
@@ -21,7 +22,7 @@ enum class Suit : uint8_t {
   FourthSeen = 3,
 };
 
-inline std::string to_string(Suit s) {
+inline std::string_view to_string(Suit s) {
   switch (s) {
   case Suit::Diamonds:
     return "d";
@@ -51,7 +52,7 @@ enum class Rank : uint8_t {
   Ace = 12
 };
 
-inline std::string to_string(Rank r) {
+inline std::string_view to_string(Rank r) {
   switch (r) {
   case Rank::Two:
     return "2";
