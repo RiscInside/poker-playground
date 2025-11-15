@@ -1,5 +1,3 @@
-#pragma once
-
 #include <poker/Range.hpp>
 #include <unordered_map>
 

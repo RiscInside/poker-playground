@@ -1,5 +1,3 @@
-#pragma once
-
 #include <cassert>
 #include <cstdint>
 #include <extern/SKPokerEval-develop/src/SevenEval.h>

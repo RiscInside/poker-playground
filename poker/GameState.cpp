@@ -1,6 +1,4 @@
-﻿#pragma once
-
-#include <algorithm>
+﻿#include <algorithm>
 #include <cassert>
 #include <poker/GameState.hpp>
 
