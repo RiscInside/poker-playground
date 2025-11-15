@@ -4,6 +4,8 @@
 
 namespace games {
 
+/// @brief Tuple of strategies for all players, represented as a probability
+/// of each action at each information set
 class StrategyTuple {
 public:
   /// @brief Create a strategy tuple large enough to hold strategies for all
@@ -20,7 +22,7 @@ public:
         std::span(_actionProbs));
   }
 
-  /// @brief Return constant span of probabilites of each action for a given
+  /// @brief Return span of probabilites of each action for a given
   /// info set
   /// @param id Information set ID
   /// @return Span with probabilities for each action
@@ -30,9 +32,10 @@ public:
   }
 
 private:
-  // Offset in _actionProbs for each information set
+  /// @brief Offset in _actionProbs for each information set
   std::vector<IndexSpan> _actionIndices;
-  // Probabilities of each action
+
+  /// @brief Probabilities of each action
   std::vector<Probability> _actionProbs;
 };
 
