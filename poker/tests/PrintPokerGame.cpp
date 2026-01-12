@@ -14,6 +14,8 @@ int main() {
   board.insertCard(Card(Rank::Nine, Suit::Spades));
   board.insertCard(Card(Rank::Ten, Suit::Clubs));
 
+  RakeConfig rakeConfig(0.05f, 3.0f); // 5% rake up to 3bb
+
   StateInfo state(Street::River,                       // street
                   board,                               // board
                   10.0,                                // pot
@@ -47,7 +49,7 @@ int main() {
                           /*raise*/ {2.0});
   ActionsConfig actions(flopActs, turnActs, riverActs);
 
-  StartConfig start(state, opRange, ipRange);
+  StartConfig start(state, opRange, ipRange, rakeConfig);
 
   games::ExtensiveGame pokerGame = poker::poker(start, actions);
   std::cout << pokerGame;

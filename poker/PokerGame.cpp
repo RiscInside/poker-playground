@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <execution>
+#include <mutex>
 #include <poker/Combinations.hpp>
 #include <poker/PokerGame.hpp>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -53,13 +56,18 @@ struct InfoSetKeyHash {
   }
 };
 
+struct GameLocks {
+  std::mutex gameMutex;
+};
+
 static games::NodeId processNode(
     games::ExtensiveGame &game, const StateInfo &state,
     const ActionsConfig &cfg, const Combo &opHand, const Combo &ipHand,
     std::unordered_map<InfoSetKey, games::InformationSetId, InfoSetKeyHash>
         &infoSets,
     std::vector<uint8_t> &turnRiverCards, std::vector<uint8_t> &actionHistory,
-    const double &initialPot) {
+    const double &initialPot, const RakeConfig &rakeConfig,
+    std::mutex &infoSetMutex, GameLocks &gameLock) {
 
   // Terminal: compute payoff
   if (state.toAct == PokerPlayer::Terminal) {
@@ -69,28 +77,47 @@ static games::NodeId processNode(
     double ipPay;
     double initialStack =
         (pot + state.stacks[0] + state.stacks[1] - initialPot) / 2.0;
+    double rakeAmount = 0.0;
+    double potBeforeFold = pot + std::abs(state.stacks[0] - state.stacks[1]);
+
+    if (rakeConfig.isRakeEnabled()) {
+      rakeAmount = potBeforeFold * static_cast<double>(rakeConfig.rake);
+      if (rakeConfig.rakeCap > 0.0f) {
+        rakeAmount =
+            std::min(rakeAmount, static_cast<double>(rakeConfig.rakeCap));
+      }
+    }
 
     if (state.pot == 0) { // Folded
-      opPay = (state.stacks[0] - initialStack);
-      ipPay = (state.stacks[1] - initialStack);
+      if (state.stacks[0] > state.stacks[1]) {
+        opPay = (state.stacks[0] - initialStack - rakeAmount);
+        ipPay = (state.stacks[1] - initialStack);
+      } else {
+        opPay = (state.stacks[0] - initialStack);
+        ipPay = (state.stacks[1] - initialStack - rakeAmount);
+      }
     } else { // Showdown
       unsigned int opScore = evaluateWithSevenEval(opHand, state.board);
       unsigned int ipScore = evaluateWithSevenEval(ipHand, state.board);
       if (opScore > ipScore) {
-        opPay = pot + state.stacks[0] - initialStack;
+        opPay = pot + state.stacks[0] - initialStack - rakeAmount;
         ipPay = state.stacks[1] - initialStack;
       } else if (ipScore > opScore) {
         opPay = state.stacks[0] - initialStack;
-        ipPay = pot + state.stacks[1] - initialStack;
+        ipPay = pot + state.stacks[1] - initialStack - rakeAmount;
       } else {
-        opPay = pot / 2.0 + state.stacks[0] - initialStack;
-        ipPay = pot / 2.0 + state.stacks[1] - initialStack;
+        opPay = pot / 2.0 + state.stacks[0] - initialStack - rakeAmount / 2.0;
+        ipPay = pot / 2.0 + state.stacks[1] - initialStack - rakeAmount / 2.0;
       }
     }
 
-    auto t = game.newTerminalNode();
-    game.setRewards(t, {static_cast<games::Reward>(opPay),
-                        static_cast<games::Reward>(ipPay)});
+    games::NodeId t;
+    {
+      std::unique_lock<std::mutex> lock(gameLock.gameMutex);
+      t = game.newTerminalNode();
+      game.setRewards(t, {static_cast<games::Reward>(opPay),
+                          static_cast<games::Reward>(ipPay)});
+    }
     return t;
   }
 
@@ -137,7 +164,11 @@ static games::NodeId processNode(
     }
 
     // Create chance node with one child per equivalence class
-    auto chance = game.newChanceNode(groups.size());
+    games::NodeId chance;
+    {
+      std::unique_lock<std::mutex> lock(gameLock.gameMutex);
+      chance = game.newChanceNode(groups.size());
+    }
 
     size_t altIdx = 0;
     for (const auto &it : groups) {
@@ -148,9 +179,12 @@ static games::NodeId processNode(
       StateInfo ns = nextStreet(state, it.first);
       turnRiverCards.push_back(it.first.raw);
       auto child = processNode(game, ns, cfg, opHand, ipHand, infoSets,
-                               turnRiverCards, actionHistory, initialPot);
-      assert(altIdx < game.alternatives(chance).size());
-      game.putAsNthChoice(chance, altIdx++, p, child);
+                               turnRiverCards, actionHistory, initialPot,
+                               rakeConfig, infoSetMutex, gameLock);
+      {
+        std::unique_lock<std::mutex> lock(gameLock.gameMutex);
+        game.putAsNthChoice(chance, altIdx++, p, child);
+      }
       turnRiverCards.pop_back();
     }
 
@@ -167,17 +201,24 @@ static games::NodeId processNode(
   InfoSetKey key{myHand, actionHistory, turnRiverCards};
 
   games::InformationSetId infoId;
-  auto itInfo = infoSets.find(key);
-  if (itInfo == infoSets.end()) {
-    infoId = game.newInformationSetFor(playerId,
-                                       static_cast<uint8_t>(indices.size()));
-    infoSets.emplace(key, infoId);
-  } else {
-    infoId = itInfo->second;
-    assert(indices.size() == game[infoId].actionsCount);
+  {
+    std::scoped_lock both(gameLock.gameMutex, infoSetMutex);
+    auto itInfo = infoSets.find(key);
+    if (itInfo == infoSets.end()) {
+      infoId = game.newInformationSetFor(playerId,
+                                         static_cast<uint8_t>(indices.size()));
+      infoSets.emplace(key, infoId);
+    } else {
+      infoId = itInfo->second;
+      assert(indices.size() == game[infoId].actionsCount);
+    }
   }
 
-  auto node = game.newInternalNode(infoId);
+  games::NodeId node;
+  {
+    std::unique_lock<std::mutex> lock(gameLock.gameMutex);
+    node = game.newInternalNode(infoId);
+  }
 
   for (size_t i = 0; i < indices.size(); ++i) {
     int actionIdx = indices[i];
@@ -186,15 +227,20 @@ static games::NodeId processNode(
     // Continue recursion (either next player action or chance)
     actionHistory.push_back(indices[i]);
     auto child = processNode(game, ns, cfg, opHand, ipHand, infoSets,
-                             turnRiverCards, actionHistory, initialPot);
+                             turnRiverCards, actionHistory, initialPot,
+                             rakeConfig, infoSetMutex, gameLock);
     actionHistory.pop_back();
-    game.putAsNthChild(node, i, child);
+    {
+      std::unique_lock<std::mutex> lock(gameLock.gameMutex);
+      game.putAsNthChild(node, i, child);
+    }
   }
 
   return node;
 }
 games::ExtensiveGame poker(StartConfig startState, ActionsConfig actions) {
   double initialPot = startState.initialState.pot;
+  RakeConfig rakeConfig = startState.rakeConfig;
   std::unordered_map<Suit, Suit> suitMapping;
   std::vector<Card> boardCards = startState.initialState.board.toVector();
   std::sort(
@@ -217,6 +263,7 @@ games::ExtensiveGame poker(StartConfig startState, ActionsConfig actions) {
   handProbs = combineSuitMapping(handProbs, suitMapping);
 
   games::ExtensiveGame result(2); // two players
+  GameLocks locks;
 
   auto op = static_cast<games::PlayerId>(0);
   auto ip = static_cast<games::PlayerId>(1);
@@ -225,35 +272,61 @@ games::ExtensiveGame poker(StartConfig startState, ActionsConfig actions) {
 
   std::unordered_map<InfoSetKey, games::InformationSetId, InfoSetKeyHash>
       infoSets;
-  std::vector<uint8_t> actionHistory;
-
-  games::NodeId root =
-      result.newChanceNode(static_cast<uint32_t>(handProbs.size()));
+  std::mutex infoSetMutex;
 
   games::PlayerId currentPlayerId =
       static_cast<games::PlayerId>(currentState.toAct);
 
   auto curHands = getPossibleHands(handProbs, currentPlayerId);
-  size_t altIdx = 0;
-  std::vector<uint8_t> turnRiverCards;
 
+  std::vector<std::tuple<Combo, Combo, Probability, size_t>> workItems;
+  workItems.reserve(handProbs.size());
+  size_t idx = 0;
   for (const auto &hand : curHands) {
     auto opponentHands =
         getPossibleOpponentHands(handProbs, currentPlayerId, hand);
-
     for (const auto &opponentHand : opponentHands) {
-      Combo opHandActual =
-          static_cast<uint8_t>(currentPlayerId) == 0 ? hand : opponentHand;
-      Combo ipHandActual =
-          static_cast<uint8_t>(currentPlayerId) == 0 ? opponentHand : hand;
-      games::NodeId currNode =
-          processNode(result, currentState, actions, opHandActual, ipHandActual,
-                      infoSets, turnRiverCards, actionHistory, initialPot);
       Probability prob = static_cast<uint8_t>(currentPlayerId) == 0
-                             ? handProbs[{hand, opponentHand}]
-                             : handProbs[{opponentHand, hand}];
-      result.putAsNthChoice(root, altIdx++,
-                            static_cast<games::Probability>(prob), currNode);
+                             ? handProbs.at({hand, opponentHand})
+                             : handProbs.at({opponentHand, hand});
+      workItems.emplace_back(hand, opponentHand, prob, idx++);
+    }
+  }
+
+  // Create root chance node sized to actual number of work items
+  games::NodeId root;
+  {
+    std::unique_lock<std::mutex> lock(locks.gameMutex);
+    root = result.newChanceNode(static_cast<uint32_t>(workItems.size()));
+  }
+
+  std::vector<Choice> computed(workItems.size());
+
+  std::for_each(
+      std::execution::par, workItems.begin(), workItems.end(),
+      [&](const auto &item) {
+        auto [hand, opponentHand, prob, myIdx] = item;
+
+        std::vector<uint8_t> actionHistory;
+        std::vector<uint8_t> turnRiverCards;
+
+        Combo opHandActual =
+            static_cast<uint8_t>(currentPlayerId) == 0 ? hand : opponentHand;
+        Combo ipHandActual =
+            static_cast<uint8_t>(currentPlayerId) == 0 ? opponentHand : hand;
+
+        games::NodeId currNode =
+            processNode(result, currentState, actions, opHandActual,
+                        ipHandActual, infoSets, turnRiverCards, actionHistory,
+                        initialPot, rakeConfig, infoSetMutex, locks);
+
+        computed[myIdx] = {static_cast<games::Probability>(prob), currNode};
+      });
+  {
+    std::unique_lock<std::mutex> lock(locks.gameMutex);
+    size_t altIdx = 0;
+    for (const auto &it : computed) {
+      result.putAsNthChoice(root, altIdx++, it.prob, it.node);
     }
   }
   return result;

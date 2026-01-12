@@ -59,15 +59,29 @@ struct StateInfo {
   ~StateInfo() = default;
 };
 
+struct RakeConfig {
+  float rake = 0.0f;
+  float rakeCap = 0.0f;
+  bool isRakeEnabled() const { return rake > 0.0f; }
+  RakeConfig() = default;
+  RakeConfig(float rake_, float rakeCap_) : rake(rake_), rakeCap(rakeCap_) {}
+  ~RakeConfig() = default;
+};
+
 struct StartConfig {
   StateInfo initialState;
   Range opRange;
   Range ipRange;
+  RakeConfig rakeConfig;
 
   StartConfig() = default;
   StartConfig(const StateInfo &initialState_, const Range &opRange_,
               const Range &ipRange_)
       : initialState(initialState_), opRange(opRange_), ipRange(ipRange_) {}
+  StartConfig(const StateInfo &initialState_, const Range &opRange_,
+              const Range &ipRange_, const RakeConfig &rakeConfig_)
+      : initialState(initialState_), opRange(opRange_), ipRange(ipRange_),
+        rakeConfig(rakeConfig_) {}
 
   ~StartConfig() = default;
 };
