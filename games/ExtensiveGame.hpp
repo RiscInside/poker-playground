@@ -14,6 +14,8 @@
 #include <span>
 #include <vector>
 
+#include <games/IndexSpan.hpp>
+
 namespace games {
 
 /// @brief Index of a node in the extensive game.
@@ -26,6 +28,15 @@ enum class PlayerId : uint8_t {
   First = 0,
   Second = 1,
 };
+
+namespace {
+
+/// @brief Opponent of a given player
+inline PlayerId getOpponent(PlayerId player) {
+  return static_cast<PlayerId>(1 - static_cast<size_t>(player));
+}
+
+}; // namespace
 
 /// @brief Type for storing rewards. If otherwise specified, this is a reward
 /// for the first player.
@@ -44,17 +55,6 @@ enum class InformationSetId : size_t {
   Terminal = (size_t)-1,
   /// @brief Chance node in the game tree where a random decision takes place.
   Chance = (size_t)-2,
-};
-
-/// @brief Indexed span (similar to a normal pointer + size span, but uses
-/// indices as memory locations aren't fixed)
-struct IndexSpan {
-  size_t startIndex;
-  size_t size;
-
-  template <class T> std::span<T> asSpanIn(std::span<T> outer) const {
-    return std::span{outer.data() + startIndex, size};
-  }
 };
 
 /// @brief One of the alternative branches at chance node
@@ -155,6 +155,9 @@ public:
                   setAlternatives)
 
 #undef RANGE_ACCESSORS
+  /// @brief Returns number of nodes
+  size_t nodesCount() const { return _nodes.size(); }
+
   /// @brief Returns number of information sets
   size_t infoSetsCount() const { return _infoSets.size(); }
 

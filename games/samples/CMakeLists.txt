@@ -1,5 +1,6 @@
 set(LIBGAMES_SAMPLES_SOURCES
     ClairvoyanceGame.cpp
-    RockPaperScissors.cpp)
+    RockPaperScissors.cpp
+    CFRSolverDemo.cpp)
 
 add_library(gameSamples STATIC ${LIBGAMES_SAMPLES_SOURCES})

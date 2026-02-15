@@ -42,6 +42,7 @@
 
 # CMake directories
 build/**/*
+build-rel/**/*
 cmake-*/**/*
 
 .vscode
