@@ -6,6 +6,9 @@ set(LIBPOKER_SOURCES
     RangeLoader.cpp
 )
 
-add_library(poker STATIC ${LIBPOKER_SOURCES} "PokerGame.cpp" "RangeLoader.cpp")
+add_library(poker STATIC ${LIBPOKER_SOURCES})
+target_link_libraries(poker PUBLIC games)
 
-add_subdirectory(tests)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
