@@ -4,3 +4,4 @@ set(LIBGAMES_SAMPLES_SOURCES
     CFRSolverDemo.cpp)
 
 add_library(gameSamples STATIC ${LIBGAMES_SAMPLES_SOURCES})
+target_link_libraries(gameSamples PUBLIC games)

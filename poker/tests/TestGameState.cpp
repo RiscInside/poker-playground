@@ -86,19 +86,16 @@ static void test_progress_call_action() {
 
 static void test_progress_first_raise_action() {
   ActionsConfig cfg = makeBasicConfig();
-  // Ensure raise path has a size; progressState currently uses streetActs->bet
-  // in the raise loop, so we keep bet populated to avoid mismatch.
-  cfg.flop.bet = {0.5};
   cfg.flop.raise = {0.5};
 
-  StateInfo s{Street::Flop, CardSet{}, 1.0, {10.0, 10.0}, 0.2, PokerPlayer::OP};
+  StateInfo s{Street::Flop, CardSet{}, 100.0, {100.0, 100.0}, 20.0,
+              PokerPlayer::OP};
 
   // For state.toCall > 0, index 3 should be the first raise
   auto ns = progressState(s, /*actionIdx=*/3, cfg);
-  // sizing = min(1.0, pot * 0.5) = 0.5
-  assert(std::abs(ns.pot - 1.5) < 1e-9);
-  assert(std::abs(ns.stacks[0] - 9.5) < 1e-9);
-  assert(std::abs(ns.toCall - 0.3) < 1e-9);
+  assert(ns.pot == 150.0);
+  assert(ns.stacks[0] == 50.0);
+  assert(ns.toCall == 30.0);
   assert(ns.toAct == PokerPlayer::IP);
   std::cout << "test_progress_first_raise_action passed\n";
 }
